@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Ahad Sim Information</title>
+  <meta name="description" content="Ahad Sim Information — lookup SIM / mobile info (for educational & verification use)." />
+  <style>
+    :root{
+      --bg:#000;
+      --panel:#050505;
+      --neon:#00ff66;
+      --muted:#6b6b6b;
+      --glass: rgba(0,255,102,0.06);
+      --accent:#00ffd6;
+      --danger:#ff6b6b;
+      --card-border: rgba(0,255,102,0.12);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#000 0%, #020202 50%); color:#dfffe8;-webkit-font-smoothing:antialiased;}
+    /* Matrix falling code background */
+    .matrix-bg{
+      position:fixed; inset:0; pointer-events:none; z-index:0;
+      background: radial-gradient(ellipse at center, rgba(0,0,0,0.30), rgba(0,0,0,0.6));
+      overflow:hidden;
+    }
+    canvas#matrixCanvas{width:100%; height:100%; display:block; opacity:.25; mix-blend-mode:screen;}
+    .wrap{position:relative; z-index:10; max-width:980px; margin:28px auto; padding:28px;}
+    header.brand{
+      display:flex; gap:16px; align-items:center; margin-bottom:22px;
+    }
+    .logo{
+      width:72px; height:72px; border-radius:14px;
+      background:linear-gradient(135deg,#003300 0%, #003a00 100%);
+      border:1px solid rgba(0,255,128,0.08);
+      display:flex; align-items:center; justify-content:center; font-weight:900; font-size:22px; color:var(--neon);
+      box-shadow:0 6px 30px rgba(0,255,0,0.04), 0 0 14px rgba(0,255,128,0.06) inset;
+    }
+    .title{
+      font-size:20px; font-weight:800; letter-spacing:0.6px;
+    }
+    .subtitle{color:var(--muted); font-size:13px; margin-top:6px;}
+
+    /* card */
+    .card{
+      background:linear-gradient(180deg, rgba(0,0,0,0.6), rgba(3,3,3,0.9));
+      border-radius:14px; padding:18px; border:1px solid var(--card-border);
+      box-shadow: 0 6px 40px rgba(0,255,128,0.02);
+      backdrop-filter: blur(6px); overflow:hidden;
+    }
+    .search-row{display:flex; gap:12px; align-items:center; flex-wrap:wrap;}
+    input[type="text"]{
+      flex:1; min-width:180px; padding:14px 12px; border-radius:10px; border:1px solid rgba(0,255,128,0.12);
+      background:rgba(0,0,0,0.45); color:var(--neon); font-size:16px; outline:none;
+      box-shadow: 0 4px 20px rgba(0,255,128,0.02) inset;
+    }
+    input[type="text"]::placeholder{ color: #154; color: rgba(0,255,102,0.25); text-align:center; letter-spacing:1px; }
+    button.btn{
+      background:linear-gradient(90deg,#002b00 0%, #005a00 100%);
+      color:#001f00; padding:12px 18px; border-radius:10px; border:1px solid rgba(0,255,128,0.12);
+      font-weight:800; cursor:pointer; min-width:120px;
+      box-shadow: 0 6px 22px rgba(0,255,128,0.06);
+    }
+    button.btn[disabled]{opacity:.45; cursor:not-allowed}
+
+    .controls{display:flex; gap:8px; margin-top:12px; align-items:center; flex-wrap:wrap}
+    .chip{padding:8px 10px; border-radius:999px; background:rgba(0,255,128,0.04); border:1px solid rgba(0,255,128,0.06); color:var(--neon); font-weight:700; font-size:13px}
+
+    .msg{margin-top:14px; color:var(--accent); font-size:14px}
+    .msg.error{color:var(--danger)}
+
+    .results{margin-top:18px; display:grid; gap:12px}
+    .result{
+      background:linear-gradient(180deg, rgba(0,0,0,0.55), rgba(6,6,6,0.75));
+      border-radius:10px; padding:14px; border:1px solid rgba(0,255,128,0.08);
+      display:flex; gap:12px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap;
+    }
+    .result .left{min-width:0; flex:1}
+    .label{display:block; font-size:12px; color:rgba(0,255,128,0.85); font-weight:800}
+    .value{font-size:15px; color:#d9ffe6; margin-top:6px; word-break:break-word}
+
+    .actions{display:flex; gap:8px; margin-top:8px; flex-wrap:wrap}
+    .ghost{background:transparent; border:1px solid rgba(255,255,255,0.04); padding:8px 10px; border-radius:8px; color:var(--neon); cursor:pointer; font-weight:700}
+    .ghost:active{transform:translateY(1px)}
+
+    footer{margin-top:18px; color:var(--muted); font-size:13px; text-align:center}
+
+    /* responsive */
+    @media (max-width:600px){
+      .logo{width:56px;height:56px;font-size:18px}
+      .title{font-size:18px}
+      .card{padding:14px}
+      input[type="text"]{padding:12px}
+      button.btn{padding:10px 12px}
+    }
+    /* small accent flicker */
+    .neon-flicker{animation:flicker 3s infinite steps(1, end)}
+    @keyframes flicker{
+      0%{opacity:1}
+      5%{opacity:.7}
+      7%{opacity:1}
+      11%{opacity:.85}
+      100%{opacity:1}
+    }
+
+    /* disclaimer */
+    .disclaimer{margin-top:14px; padding:12px; background:rgba(96,0,0,0.12); border-left:4px solid #ff6b6b; border-radius:8px; color:#ffdede; font-size:13px}
+  </style>
+</head>
+<body>
+  <div class="matrix-bg"><canvas id="matrixCanvas"></canvas></div>
+
+  <div class="wrap">
+    <header class="brand">
+      <div class="logo neon-flicker">AH</div>
+      <div>
+        <div class="title">Ahad Sim Information</div>
+        <div class="subtitle">Matrix Hacker • SIM / Mobile lookup — educational & verification use only</div>
+      </div>
+    </header>
+
+    <main class="card" role="main" aria-label="Main lookup card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div style="font-weight:800; font-size:16px; color:var(--neon)">Search Mobile / SIM</div>
+        <div class="chip">API: ahmadmodstools.online</div>
+      </div>
+
+      <div style="margin-top:12px" class="search-row">
+        <input id="q" type="text" inputmode="numeric" maxlength="15" placeholder="Enter mobile number (e.g. 03241234567)" />
+        <button id="search" class="btn">Search</button>
+        <button id="clear" class="ghost" title="Clear">Clear</button>
+      </div>
+
+      <div class="controls">
+        <label style="font-size:13px;color:var(--muted)"><input id="useProxy" type="checkbox" style="margin-right:8px" /> Force CORS proxy</label>
+        <div style="flex:1"></div>
+        <div class="chip" id="statusChip">Idle</div>
+      </div>
+
+      <div id="msg" class="msg" role="status" aria-live="polite" style="display:none"></div>
+
+      <section id="results" class="results" aria-live="polite"></section>
+
+      <div class="disclaimer">
+        🚨 <strong>Disclaimer:</strong> Tools provided for **educational, security, and verification** purposes only. Do not use this site to access or misuse private data. Owner is responsible for legal compliance.
+      </div>
+
+      <footer>
+        © <strong>Ahad Sim Information</strong> — Built for responsible verification
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    // === Config ===
+    const REAL_API = 'https://ahmadmodstools.online/apis/db.php?num=';
+    const PROXY = 'https://api.allorigins.win/get?url='; // fallback proxy
+    const searchBtn = document.getElementById('search');
+    const clearBtn = document.getElementById('clear');
+    const qInput = document.getElementById('q');
+    const useProxyCheckbox = document.getElementById('useProxy');
+    const statusChip = document.getElementById('statusChip');
+    const resultsEl = document.getElementById('results');
+    const msgEl = document.getElementById('msg');
+
+    // small helpers
+    function setStatus(text, busy=false){
+      statusChip.textContent = text;
+      statusChip.style.opacity = busy ? '1' : '.85';
+    }
+    function showMsg(text, isError=false){
+      msgEl.style.display = 'block';
+      msgEl.className = isError ? 'msg error' : 'msg';
+      msgEl.textContent = text;
+    }
+    function hideMsg(){ msgEl.style.display = 'none'; msgEl.textContent = ''; }
+
+    function sanitizeNumber(raw){
+      if(!raw) return '';
+      // remove any non-digit, keep leading 0 if present
+      const digits = raw.replace(/[^0-9]/g,'');
+      // basic length check for Pakistan numbers: 10-12 digits typically (e.g. 03xxxxxxxxx or 923xxxxxxxx)
+      return digits;
+    }
+
+    function formatWhatsApp(number){
+      // convert 0xxxxxxxxx to 92xxxxxxxxx for wa.me links
+      if(!number) return '';
+      let n = number.trim();
+      if(n.length === 11 && n.startsWith('0')) return '92' + n.slice(1);
+      if(n.length === 12 && n.startsWith('92')) return n;
+      if(n.length === 10) return '92' + n; // assume missing leading 0
+      return n;
+    }
+
+    clearBtn.addEventListener('click', ()=> {
+      qInput.value=''; resultsEl.innerHTML=''; hideMsg(); setStatus('Idle');
+    });
+
+    searchBtn.addEventListener('click', doSearch);
+    qInput.addEventListener('keydown', (e)=> { if(e.key === 'Enter') doSearch(); });
+
+    async function doSearch(){
+      hideMsg();
+      resultsEl.innerHTML = '';
+      let raw = qInput.value.trim();
+      if(!raw){ showMsg('Enter a mobile number first', true); return; }
+      const num = sanitizeNumber(raw);
+      if(!num || num.length < 8){ showMsg('Number looks too short. Enter valid digits.', true); return; }
+
+      setStatus('Searching...');
+      searchBtn.disabled = true;
+
+      const forceProxy = useProxyCheckbox.checked;
+      try {
+        let json;
+        if(!forceProxy){
+          // try direct fetch first
+          try {
+            const direct = await fetch(REAL_API + encodeURIComponent(num), {cache:'no-store'});
+            if(!direct.ok) throw new Error('Direct fetch failed: ' + direct.status);
+            // API may return JSON or plain text; try to parse safely
+            json = await direct.json().catch(()=> null);
+            // If JSON not returned, attempt text -> parse as JSON
+            if(!json){
+              const t = await direct.text();
+              try { json = JSON.parse(t); } catch(e){ json = null; }
+            }
+          } catch (err) {
+            // direct failed, fallback to proxy
+            console.warn('Direct fetch failed, falling back to proxy:', err);
+          }
+        }
+
+        if(!json){
+          // Try proxy
+          const proxied = await fetch(PROXY + encodeURIComponent(REAL_API + encodeURIComponent(num)), {cache:'no-store'});
+          if(!proxied.ok) throw new Error('Proxy fetch failed: ' + proxied.status);
+          const got = await proxied.json();
+          // allorigins returns { contents: "..." }
+          if(got && got.contents){
+            try { json = JSON.parse(got.contents); } catch(e){ json = null; }
+          } else {
+            json = got; // in case proxy returns direct JSON
+          }
+        }
+
+        if(!json) throw new Error('No JSON response from API');
+
+        // Expected API shape: { success: true/false, data: [ ... ] }
+        if(json.success && Array.isArray(json.data) && json.data.length > 0){
+          renderResults(json.data);
+          setStatus('Results found');
+        } else if(json.success && json.data && typeof json.data === 'object'){
+          // sometimes API returns single object in data
+          renderResults([json.data]);
+          setStatus('Result found');
+        } else {
+          // no data
+          setStatus('No data');
+          showMsg('No fresh data available for this number. See contact options in the site.', true);
+        }
+      } catch (err){
+        console.error(err);
+        showMsg('Error fetching data. If CORS blocks the request, enable "Force CORS proxy" and try again.', true);
+        setStatus('Error');
+      } finally {
+        searchBtn.disabled = false;
+      }
+    }
+
+    function renderResults(items){
+      resultsEl.innerHTML = '';
+      items.forEach(item => {
+        const name = item.name || item.fullname || item.owner || 'Not Available';
+        const number = item.number || item.mobile || item.msisdn || qInput.value || 'Not Available';
+        const cnic = item.cnic || item.cnic_no || 'Not Available';
+        const address = item.address || item.city || item.location || 'Not Available';
+        const extra = Object.assign({}, item);
+        // remove already shown keys
+        ['name','fullname','owner','number','mobile','msisdn','cnic','cnic_no','address','city','location'].forEach(k=> delete extra[k]);
+
+        const card = document.createElement('div');
+        card.className = 'result';
+
+        const left = document.createElement('div'); left.className = 'left';
+        left.innerHTML = `
+          <span class="label">📞 Mobile</span>
+          <div class="value">${escapeHtml(number)}</div>
+
+          <span class="label" style="margin-top:8px">👤 Name</span>
+          <div class="value">${escapeHtml(name)}</div>
+
+          <span class="label" style="margin-top:8px">🆔 CNIC</span>
+          <div class="value">${escapeHtml(cnic)}</div>
+
+          <span class="label" style="margin-top:8px">🏠 Address</span>
+          <div class="value">${escapeHtml(address)}</div>
+        `;
+
+        const right = document.createElement('div'); right.style.textAlign='right';
+        right.innerHTML = `
+          <div class="actions">
+            <button class="ghost" title="Copy number" onclick="copyText('${escapeAttr(number)}')">Copy</button>
+            <a class="ghost" target="_blank" rel="noopener" href="https://wa.me/${formatWhatsApp(number)}">WhatsApp</a>
+            <button class="ghost" title="Show raw" onclick="showRaw(this)">Raw</button>
+          </div>
+        `;
+
+        // attach raw data store
+        card.dataset.raw = JSON.stringify(item, null, 2);
+        card.appendChild(left);
+        card.appendChild(right);
+        resultsEl.appendChild(card);
+      });
+    }
+
+    // copy helper
+    async function copyText(t){
+      try{
+        await navigator.clipboard.writeText(t);
+        showMsg('Copied ✔');
+        setTimeout(hideMsg, 1600);
+      }catch(e){
+        showMsg('Copy failed', true);
+      }
+    }
+
+    // show raw JSON in a modal-like element (simple)
+    function showRaw(btn){
+      const card = btn.closest('.result');
+      if(!card) return;
+      const raw = card.dataset.raw || '{}';
+      const overlay = document.createElement('div');
+      overlay.style.position='fixed'; overlay.style.inset='0'; overlay.style.display='flex'; overlay.style.alignItems='center'; overlay.style.justifyContent='center';
+      overlay.style.background='rgba(0,0,0,0.75)'; overlay.style.zIndex=9999; overlay.style.padding='20px';
+      const modal = document.createElement('pre');
+      modal.style.maxWidth='880px'; modal.style.maxHeight='80vh'; modal.style.overflow='auto'; modal.style.background='#07130a';
+      modal.style.border='1px solid rgba(0,255,128,0.06)'; modal.style.padding='14px'; modal.style.borderRadius='8px'; modal.style.color='#bfffcf';
+      modal.textContent = raw;
+      const close = document.createElement('button');
+      close.textContent='Close'; close.style.marginTop='10px'; close.className='ghost';
+      const v = document.createElement('div'); v.style.display='flex'; v.style.flexDirection='column'; v.appendChild(modal); v.appendChild(close);
+      overlay.appendChild(v);
+      document.body.appendChild(overlay);
+      close.addEventListener('click', ()=> overlay.remove());
+      overlay.addEventListener('click', (e)=> { if(e.target === overlay) overlay.remove(); });
+    }
+
+    function escapeHtml(s){
+      if(!s) return '';
+      return String(s).replace(/[&<>"']/g, function(m){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])});
+    }
+    function escapeAttr(s){ return escapeHtml(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+    // === Matrix canvas effect ===
+    (function matrixEffect(){
+      const canvas = document.getElementById('matrixCanvas');
+      const ctx = canvas.getContext('2d');
+      let width = canvas.width = innerWidth;
+      let height = canvas.height = innerHeight;
+      const cols = Math.floor(width / 14);
+      const chars = '01╱╲▀▐▄█▓▒░<>/\\|(){}[]+-=*$%#@';
+      const fontSize = 14;
+      const drops = new Array(cols).fill(1);
+
+      function resize(){
+        width = canvas.width = innerWidth;
+        height = canvas.height = innerHeight;
+      }
+      window.addEventListener('resize', resize);
+
+      function draw(){
+        ctx.fillStyle = 'rgba(0,0,0,0.05)';
+        ctx.fillRect(0,0,width,height);
+        ctx.font = fontSize + 'px monospace';
+        for(let i=0;i<drops.length;i++){
+          const text = chars.charAt(Math.floor(Math.random()*chars.length));
+          const x = i * fontSize;
+          const y = drops[i] * fontSize;
+          ctx.fillStyle = 'rgba(0,255,150,0.08)';
+          ctx.fillText(text, x, y);
+          if(y > height && Math.random() > 0.975) drops[i]=0;
+          drops[i]++;
+        }
+        requestAnimationFrame(draw);
+      }
+      draw();
+    })();
+
+    // autofocus
+    qInput.focus();
+  </script>
+</body>
+</html>
